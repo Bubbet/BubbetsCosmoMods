@@ -1,0 +1,6 @@
+Parts
+{
+	IonRod = "Ion Rod"
+	IonRodIcon = "Ion Rod"
+	IonRodDesc = "Absorbs ionic lightning from nebulae to generate power. Caution: Excess power is converted to heat."
+}
