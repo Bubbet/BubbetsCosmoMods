@@ -15,7 +15,7 @@ using MonoMod.Cil;
 namespace BubbetsCosmoMods.Components
 {
     [HarmonyPatch]
-    public class IonAbsorber : OperationalPartComponent, IPartComponentToggle
+    public class IonAttractor : OperationalPartComponent, IPartComponentToggle
     {
         [HarmonyILManipulator,
          HarmonyPatch(typeof(NebulaLightningStrikesEffectRules), nameof(NebulaLightningStrikesEffectRules.DoEffects))]
@@ -38,19 +38,19 @@ namespace BubbetsCosmoMods.Components
             c.Emit(OpCodes.Ldloc, local);
             c.Emit(OpCodes.Ldloc, shipLoc);
             c.Emit(OpCodes.Ldarg_1);
-            c.EmitDelegate<Func<Part, bool, Ship, SimRoot, Part>>((original, hasIonAbsorber, ship, sim) =>
+            c.EmitDelegate<Func<Part, bool, Ship, SimRoot, Part>>((original, hasIonAttractor, ship, sim) =>
             {
-                if (!hasIonAbsorber) return original;
-                var absorbers = GetAllOnShip(ship).ToArray();
-                var target = absorbers[sim.Rand.Int32(0, absorbers.Length - 1)];
+                if (!hasIonAttractor) return original;
+                var Attractors = GetAllOnShip(ship).ToArray();
+                var target = Attractors[sim.Rand.Int32(0, Attractors.Length - 1)];
                 return target.Part;
             });
             c.Emit(OpCodes.Dup);
             c.Emit(OpCodes.Ldloc, tileInd);
             c.Emit(OpCodes.Ldloc, local);
-            c.EmitDelegate<Func<Part, IntVector2, bool, IntVector2>>((part, original,hasIonAbsorber) =>
+            c.EmitDelegate<Func<Part, IntVector2, bool, IntVector2>>((part, original,hasIonAttractor) =>
             {
-                if (hasIonAbsorber) return part.Location;
+                if (hasIonAttractor) return part.Location;
                 return original;
             });
             c.Emit(OpCodes.Stloc, tileInd);
@@ -62,11 +62,11 @@ namespace BubbetsCosmoMods.Components
         public static void PatchDoLightningStrike(ILContext il)
         {
             var c = new ILCursor(il);
-            var hasIonAbsorber = new VariableDefinition(il.Import(typeof(bool)));
-            c.Body.Variables.Add(hasIonAbsorber);
+            var hasIonAttractor = new VariableDefinition(il.Import(typeof(bool)));
+            c.Body.Variables.Add(hasIonAttractor);
             c.Emit(OpCodes.Ldarg, 5);
             c.EmitDelegate(HasOnPart);
-            c.Emit(OpCodes.Stloc, hasIonAbsorber);
+            c.Emit(OpCodes.Stloc, hasIonAttractor);
 
             
             var hitPointInd = -1;
@@ -75,10 +75,10 @@ namespace BubbetsCosmoMods.Components
             c.GotoPrev(MoveType.After, x => x.MatchBrfalse(out _));
             c.Emit(OpCodes.Ldloc, hitPointInd);
             c.Emit(OpCodes.Ldarg, 5);
-            c.Emit(OpCodes.Ldloc, hasIonAbsorber);
-            c.EmitDelegate<Func<Vector2, Part, bool, Vector2>>((original, targetPart, isAbsorber) =>
+            c.Emit(OpCodes.Ldloc, hasIonAttractor);
+            c.EmitDelegate<Func<Vector2, Part, bool, Vector2>>((original, targetPart, isAttractor) =>
             {
-                if (isAbsorber) return targetPart.WorldCenter;
+                if (isAttractor) return targetPart.WorldCenter;
                 return original;
             });
             c.Emit(OpCodes.Stloc, hitPointInd);
@@ -86,51 +86,51 @@ namespace BubbetsCosmoMods.Components
             c.GotoNext(MoveType.After,
                 x => x.MatchCallOrCallvirt<ShipPhysics>(nameof(ShipPhysics.GetContactPart)));
             c.Emit(OpCodes.Ldarg, 5);
-            c.Emit(OpCodes.Ldloc, hasIonAbsorber);
-            c.EmitDelegate<Func<Part, Part, bool, Part>>((original, targetPart, isAbsorber) =>
+            c.Emit(OpCodes.Ldloc, hasIonAttractor);
+            c.EmitDelegate<Func<Part, Part, bool, Part>>((original, targetPart, isAttractor) =>
             {
-                if (!isAbsorber) return original;
-                foreach(var absorber in targetPart.Components.Where(x => x is IonAbsorber))
+                if (!isAttractor) return original;
+                foreach(var Attractor in targetPart.Components.Where(x => x is IonAttractor))
                 {
-                    ((IonAbsorber) absorber).IsToggleOn = true;
+                    ((IonAttractor) Attractor).IsToggleOn = true;
                 }
                 return targetPart;
             });
             c.GotoNext(x => x.MatchLeaveS(out _));
-            c.Emit(OpCodes.Ldloc, hasIonAbsorber);
+            c.Emit(OpCodes.Ldloc, hasIonAttractor);
             c.Emit(OpCodes.Ldarg, 5);
-            c.EmitDelegate<Action<bool, Part>>((isAbsorber, targetPart) =>
+            c.EmitDelegate<Action<bool, Part>>((isAttractor, targetPart) =>
             {
-                if (!isAbsorber) return;
-                foreach (var absorber in targetPart.Components.Where(x => x is IonAbsorber))
+                if (!isAttractor) return;
+                foreach (var Attractor in targetPart.Components.Where(x => x is IonAttractor))
                 {
-                    ((IonAbsorber)absorber).IsToggleOn = false;
+                    ((IonAttractor)Attractor).IsToggleOn = false;
                 }
             });
         }
 
 
-        public IonAbsorber(OperationalPartComponentRules rules) : base(rules)
+        public IonAttractor(OperationalPartComponentRules rules) : base(rules)
         {
         }
 
-        public static IEnumerable<IonAbsorber> GetAllOnShip(Ship ship)
+        public static IEnumerable<IonAttractor> GetAllOnShip(Ship ship)
         {
             ArgumentNullException.ThrowIfNull(ship);
-            return s_shipIonAbsorbers.TryGetValue(ship, out var list) ? list : [];
+            return s_shipIonAttractors.TryGetValue(ship, out var list) ? list : [];
         }
 
         /// <summary>
-        /// Returns whether there are any IonAbsorber on the specified ship.
+        /// Returns whether there are any IonAttractor on the specified ship.
         /// </summary>
         public static bool HasOnShip(Ship ship)
         {
             ArgumentNullException.ThrowIfNull(ship);
-            return s_shipIonAbsorbers.TryGetValue(ship, out var list) && list.Count > 0;
+            return s_shipIonAttractors.TryGetValue(ship, out var list) && list.Count > 0;
         }
         
         /// <summary>
-        /// Returns whether there are any IonAbsorber on the specified part.
+        /// Returns whether there are any IonAttractor on the specified part.
         /// </summary>
         public static bool HasOnPart(Part part)
         {
@@ -143,7 +143,7 @@ namespace BubbetsCosmoMods.Components
         /// </summary>
         public override void OnOperational()
         {
-            var ftlBeacons = s_shipIonAbsorbers.GetValue(Ship, _ => new List<IonAbsorber>());
+            var ftlBeacons = s_shipIonAttractors.GetValue(Ship, _ => new List<IonAttractor>());
             ftlBeacons.Add(this);
         }
 
@@ -152,13 +152,13 @@ namespace BubbetsCosmoMods.Components
         /// </summary>
         public override void OnNonOperational()
         {
-            if (!s_shipIonAbsorbers.TryGetValue(Ship, out var list) || !list.Remove(this))
+            if (!s_shipIonAttractors.TryGetValue(Ship, out var list) || !list.Remove(this))
             {
                 throw new InvalidOperationException("Wasn't associated with a ship.");
             }
         }
 
-        private static readonly ConditionalWeakTable<Ship, List<IonAbsorber>> s_shipIonAbsorbers = new();
+        private static readonly ConditionalWeakTable<Ship, List<IonAttractor>> s_shipIonAttractors = new();
         
         private bool p_isToggleOn;
         public bool IsToggleOn
@@ -177,13 +177,13 @@ namespace BubbetsCosmoMods.Components
     }
 
     [ReflectiveSerialization(Explicit = true)]
-    [SerialDerivedType(TypeName = nameof(IonAbsorber))]
+    [SerialDerivedType(TypeName = nameof(IonAttractor))]
     [ReflectivePortableHashing(Explicit = true)]
-    public class IonAbsorberRules : OperationalPartComponentRules
+    public class IonAttractorRules : OperationalPartComponentRules
     {
         public override PartComponent CreateComponent()
         {
-            return new IonAbsorber(this);
+            return new IonAttractor(this);
         }
     }
 }

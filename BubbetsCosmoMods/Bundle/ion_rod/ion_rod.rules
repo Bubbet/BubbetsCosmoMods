@@ -1,5 +1,6 @@
 OVERCLOCK
 {
+    POWER_GENERATION_FACTOR = 300%
 	CAPACITY_FACTOR = 300%
 	BATTERY_SIZE_FACTOR = 300%
 	MAX_HEAT_PER_SECOND = 500
@@ -39,38 +40,46 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 	}
 	Components : ^/0/Components
 	{   
-    	IonAbsorber
+    	IonAttractor
     	{
-    		Type = IonAbsorber
+    		Type = IonAttractor
     		OperationalToggle = IsOperational 
     	}
     	
-    	BatteryProducer
+    	DamageAbsorber
         {
-        	Type = HitEffectTransformer
-        	OperationalToggle = IonAbsorber 
-        	TargetEffects
-        	[
-        	    {
-        	        Type = Damage
-        	        ResourceType = battery
-        	        ConversionFactor = 0.2
-        	        Storage = BatteryReceiverStorage
-        	        DamageFactor				
-        	        {
-                    	Type = ScaledEffectScale
-                    	ModificationMode = Multiply
-                    	Scale = 0
-                    }
-        	        DamagePoolFactor
-        	        {
-                    	Type = ScaledEffectScale
-                    	ModificationMode = Multiply
-                    	Scale = 0
-                    }
-        	    }
-        	]
+        	Type = DamageAbsorber
+        	OperationalToggle = IonAttractor
+        	AbsorptionFactor = 1
         }
+        
+        BatteryProducer
+        {
+        	Type = ResourceChange
+        	ResourceStorage = BatteryReceiverStorage
+        	// Provides the absorbed damage value as EffectScale which is 5000 for ion nebula strikes
+        	Trigger = DamageAbsorber
+        	Amount
+        	{
+        		BaseValue = 0
+        		Modifiers
+        		[
+        			{
+        				Type = ScaledEffectScale
+        				ModificationMode = Add
+        				Scale = 0.2
+        			}
+                    {
+                    	Type = BuffRemap
+                    	BuffType = Overclock
+                    	ModificationMode = Multiply
+                    	RemapFrom = [0, 1]
+                    	RemapTo = [1, (&~/OVERCLOCK/POWER_GENERATION_FACTOR)]
+                    }
+        		]
+        	}
+        }
+
 	
 		IsOperational
 		{
