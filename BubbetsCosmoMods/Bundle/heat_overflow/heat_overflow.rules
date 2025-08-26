@@ -33,38 +33,21 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 	}
 	Components : ^/0/Components
 	{
-		InputPort
+		NetworkHeatOutput
 		{
-			Type = NetworkPort
-			OperationalToggle = OverclockModeToggle
-			BlueprintOperationalToggle = &OperationalToggle
-			Types = [ thermal ]
-			// Allow creating routes *outbound* from the heat input
-			RouteSource = NetworkedHeatStorage
-			RouteEndpoint = NetworkedHeatStorage
-			Overlay
-			{
-				OverlayIcon = "ThermalPort"
-				RouteLine = "Thermal"
-				DrawRouteHub = false
-				ConnectedEdgeIcon = "ThermalDot"
-				HighlightPartOnPrimaryConnection = true
-				PartHighlightColor = [255, 217, 0, 61]
-			}
-			Location = [0, 1]
-			Direction = Down
+			Type = NetworkResourceInput
+			ResourceType = heat
+			Mode = DistributeProportionallyByAvailable
 		}
 
 		OutputPort
 		{
 			Type = NetworkPort
-			OperationalToggle = OverclockModeToggle
-			BlueprintOperationalToggle = &OperationalToggle
 			Types = [ thermal, thermal_out ]
 			// Refuse connection to other 'output' ports
 			IncompatibleTypes = [ thermal_out ]
 			// Allow creating routes *outbound* from the heat input
-			RouteSource = &~/Part/^/0/HEAT_NETWORK_INPUT
+			RouteSource = NetworkHeatOutput
 			Overlay
 			{
 				OverlayIcon = "ThermalPort"
@@ -77,38 +60,13 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 			Location = [0, 0]
 			Direction = Up
 		}
-
-		HeatStorage
-		{
-			Type = ResourceStorage
-			ResourceType = heat
-			MAX_STATUS_HEAT = 5000
-			MaxResources = (&MAX_STATUS_HEAT) * (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
-			InitToMaxResources = 0
-			IgnoreResourcesForInitToMax = true
-		}
-
-    HeatDistributionStorage
-    {
-      Type = MultiResourceStorage
-      ResourceType = heat
-      ResourceStorages = [HeatStorage, OverflowHeatStorage]
-      AddMode = InOrder
-    }
-
-		OverflowHeatStorage
-		{
-			Type = ResourceConsumingStorage
-			ResourceType = heat
-			TriggerThreshold = 0
-			ProvidedValuePerResource = 1 / (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
-		}
 		
-		OverCapacityHeatProducer
+		OutputStorageFiller
 		{
 			Type = ResourceChange
-			ResourceStorage = NetworkHeatInput
-			Trigger = OverflowHeatStorage
+			ResourceStorage = NetworkHeatOutput //NetworkHeatInput
+			Trigger = InputStorage
+
 			Amount
 			{
 				BaseValue = 1
@@ -122,12 +80,90 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 			}
 		}
 
-		NetworkedHeatStorage
+		InputStorage
 		{
-			Type = NetworkResourceStore
+			Type = ResourceConsumingStorage
 			ResourceType = heat
-			ResourceStorage = HeatDistributionStorage
+			TriggerThreshold = 0
+			ProvidedValuePerResource = 1 / (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
+		}
+
+		InputStorageProxy
+		{
+			Type = ResourceStorageProxy
+			ResourceType = heat
+			ProxyToggle = InputThreshold
+			ComponentID = InputStorage
+		}
+
+		InputThreshold
+		{
+			Type = ThresholdToggle
+			ValueFrom = &~/Part/^/0/HEAT_NETWORK_INPUT
+			MinValue = 0.9
+		}
+
+		InputBuffer
+		{
+			Type = ResourceStorage
+			ResourceType = heat
+			MaxResources = 1100  * (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
+			ProvidedValueRange = 0
+			ProvidedValuePerResource = 1
+			InitToMaxResources = 0
+			IgnoreResourcesForInitToMax = true
+		}
+
+		InputBufferContainer
+		{
+			Type = MultiResourceStorage
+			ResourceStorages = [InputBuffer, InputStorageProxy]
+			ResourceType = heat
+			AddMode = InOrder
+			RemoveMode = InOrder
+		}
+
+		InputNetworkStore
+		{
+			Type = NetworkResourceStore // kindof like a wrapper around a storage that talks to networkports
+			ResourceType = heat
+			ResourceStorage = InputBufferContainer
 			Categories = [ thermal_storage ]
+		}
+
+		InputPort
+		{
+			Type = NetworkPort // Handles connections to/from the network
+			Types = [ thermal ]
+			// Allow creating routes *outbound* from the heat input
+			RouteSource = &~/Part/^/0/HEAT_NETWORK_INPUT
+			RouteEndpoint = &~/Part/^/0/HEAT_NETWORK_INPUT
+			Overlay
+			{
+				OverlayIcon = "ThermalPort"
+				RouteLine = "Thermal"
+				DrawRouteHub = false
+				ConnectedEdgeIcon = "ThermalDot"
+				HighlightPartOnPrimaryConnection = true
+				PartHighlightColor = [255, 217, 0, 61]
+			}
+			Location = [0, 1]
+			Direction = Down
+		}
+
+		Router
+		{
+			Type = NetworkRouter
+			RouteGenerators
+			[
+				{
+					Type = Bidirectional
+					Routes
+					[
+						[&~/Part/^/0/HEAT_NETWORK_INPUT, InputNetworkStore, 0]
+					]
+				}
+			]
 		}
 
 		Graphics
@@ -209,10 +245,5 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 			File = "blueprints.png"
 			Size = [1, 2]
 		}
-	}
-
-	Stats
-	{
-		HeatCapacity = (&~/Part/Components/HeatStorage/MaxResources) / (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
 	}
 }
