@@ -48,6 +48,7 @@ Actions
 		ManyToAdd
 		[
 			&<ion_rod/ion_rod.rules>/Part
+			&<heat_overflow/heat_overflow.rules>/Part
 		]
 	}
 ]

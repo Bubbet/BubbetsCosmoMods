@@ -1,0 +1,218 @@
+Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
+{
+	NameKey = "Parts/CrewQuartersSmall"
+	IconNameKey = "Parts/CrewQuartersSmallIcon"
+	ID = bubbet.heat_overflow // Part IDs must always be in the form of "author_name.part_name". If making your own mod, do *not* use "cosmoteer" as your author name, because it may conflict with future vanilla parts.
+	EditorGroup = "Thermal"
+	EditorParentParts = [ "cosmoteer.resonance_beam_turret" ]
+	DescriptionKey = "Parts/CrewQuartersSmallDesc"
+	Resources
+	[
+		[steel, 24]
+	]
+	Size = [1, 2]
+	MaxHealth = 2000
+	TypeCategories = [ heat_management ]
+	ReceivableBuffs : ^/0/ReceivableBuffs []
+	MaxDoors = 2
+	AllowedDoorLocations
+	[
+		[-1, 0]
+		[1, 0]
+		[-1, 1]
+		[1, 1]
+	]
+	EditorIcon
+	{
+		Texture
+		{
+			File = "icon.png"
+			SampleMode = Linear
+		}
+		Size = [32, 64]
+	}
+	Components : ^/0/Components
+	{
+		InputPort
+		{
+			Type = NetworkPort
+			OperationalToggle = OverclockModeToggle
+			BlueprintOperationalToggle = &OperationalToggle
+			Types = [ thermal ]
+			// Allow creating routes *outbound* from the heat input
+			RouteSource = NetworkedHeatStorage
+			RouteEndpoint = NetworkedHeatStorage
+			Overlay
+			{
+				OverlayIcon = "ThermalPort"
+				RouteLine = "Thermal"
+				DrawRouteHub = false
+				ConnectedEdgeIcon = "ThermalDot"
+				HighlightPartOnPrimaryConnection = true
+				PartHighlightColor = [255, 217, 0, 61]
+			}
+			Location = [0, 1]
+			Direction = Down
+		}
+
+		OutputPort
+		{
+			Type = NetworkPort
+			OperationalToggle = OverclockModeToggle
+			BlueprintOperationalToggle = &OperationalToggle
+			Types = [ thermal, thermal_out ]
+			// Refuse connection to other 'output' ports
+			IncompatibleTypes = [ thermal_out ]
+			// Allow creating routes *outbound* from the heat input
+			RouteSource = &~/Part/^/0/HEAT_NETWORK_INPUT
+			Overlay
+			{
+				OverlayIcon = "ThermalPort"
+				RouteLine = "Thermal"
+				DrawRouteHub = false
+				ConnectedEdgeIcon = "ThermalDot"
+				HighlightPartOnPrimaryConnection = true
+				PartHighlightColor = [255, 217, 0, 61]
+			}
+			Location = [0, 0]
+			Direction = Up
+		}
+
+		HeatStorage
+		{
+			Type = ResourceStorage
+			ResourceType = heat
+			MAX_STATUS_HEAT = 5000
+			MaxResources = (&MAX_STATUS_HEAT) * (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
+			InitToMaxResources = 0
+			IgnoreResourcesForInitToMax = true
+		}
+
+    HeatDistributionStorage
+    {
+      Type = MultiResourceStorage
+      ResourceType = heat
+      ResourceStorages = [HeatStorage, OverflowHeatStorage]
+      AddMode = InOrder
+    }
+
+		OverflowHeatStorage
+		{
+			Type = ResourceConsumingStorage
+			ResourceType = heat
+			TriggerThreshold = 0
+			ProvidedValuePerResource = 1 / (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
+		}
+		
+		OverCapacityHeatProducer
+		{
+			Type = ResourceChange
+			ResourceStorage = NetworkHeatInput
+			Trigger = OverflowHeatStorage
+			Amount
+			{
+				BaseValue = 1
+				Modifiers
+				[
+					{
+						Type = EffectScale
+						ModificationMode = Multiply
+					}
+				]
+			}
+		}
+
+		NetworkedHeatStorage
+		{
+			Type = NetworkResourceStore
+			ResourceType = heat
+			ResourceStorage = HeatDistributionStorage
+			Categories = [ thermal_storage ]
+		}
+
+		Graphics
+		{
+			Type = Graphics
+			Location = [0.5, 1]
+			Floor // This is needed so that armor shows up in ship ghosts.
+			{
+				Layer = "floors"
+				DamageLevels
+				[
+					{
+						File = "floor_a.png"
+						Size = [1, 2]
+					}
+					{
+						File = "floor_a_33.png"
+						Size = [1, 2]
+					}
+					{
+						File = "floor_a_66.png"
+						Size = [1, 2]
+					}
+				]
+			}
+			Walls
+			{
+				Layer = "walls"
+				DamageLevels
+				[
+					{
+						File = "walls_a.png"
+						Size = [1, 2]
+					}
+					{
+						File = "walls_a_33.png"
+						Size = [1, 2]
+					}
+					{
+						File = "walls_a_66.png"
+						Size = [1, 2]
+					}
+				]
+			}
+			Roof
+			{
+				Layer = "roofs"
+				DamageLevels
+				[
+					{
+						File = "roof.png"
+						NormalsFile = "roof_normals.png"
+						Size = [1, 2]
+					}
+					{
+						File = "roof_33.png"
+						NormalsFile = "roof_normals_33.png"
+						Size = [1, 2]
+					}
+					{
+						File = "roof_66.png"
+						NormalsFile = "roof_normals_66.png"
+						Size = [1, 2]
+					}
+				]
+			}
+		}
+
+		DestroyedEffects
+		{
+			Type = DeathEffects
+			MediaEffects = &/COMMON_EFFECTS/SmallPartDestroyedDry
+			Location = [.5, 1]
+		}
+
+		Blueprints
+		{
+			Type = BlueprintSprite
+			File = "blueprints.png"
+			Size = [1, 2]
+		}
+	}
+
+	Stats
+	{
+		HeatCapacity = (&~/Part/Components/HeatStorage/MaxResources) / (&<./Data/statuses/heat/heat.rules>/STATUS_TO_RESOURCE_RATIO)
+	}
+}
