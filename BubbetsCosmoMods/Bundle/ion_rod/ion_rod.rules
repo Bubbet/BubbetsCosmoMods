@@ -1,6 +1,6 @@
 OVERCLOCK
 {
-    POWER_GENERATION_FACTOR = 300%
+	POWER_GENERATION_FACTOR = 300%
 	CAPACITY_FACTOR = 300%
 	BATTERY_SIZE_FACTOR = 300%
 	MAX_HEAT_PER_SECOND = 500
@@ -13,10 +13,10 @@ HEAT_TO_STATUS = &<./Data/statuses/heat/heat.rules>/RESOURCE_TO_STATUS_RATIO
 Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 {
 	NameKey = "Parts/IonRod"
-    IconNameKey = "Parts/IonRodIcon"
-    ID = bubbet.ion_rod // Part IDs must always be in the form of "author_name.part_name". If making your own mod, do *not* use "cosmoteer" as your author name, because it may conflict with future vanilla parts.
-    EditorGroup = "Defenses"
-    DescriptionKey = "Parts/IonRodDesc"
+	IconNameKey = "Parts/IonRodIcon"
+	ID = bubbet.ion_rod // Part IDs must always be in the form of "author_name.part_name". If making your own mod, do *not* use "cosmoteer" as your author name, because it may conflict with future vanilla parts.
+	EditorGroup = "Defenses"
+	DescriptionKey = "Parts/IonRodDesc"
 	Resources
 	[
 		[steel, 32]
@@ -39,47 +39,89 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 		Size = [56, 56]
 	}
 	Components : ^/0/Components
-	{   
-    	IonAttractor
-    	{
-    		Type = IonAttractor
-    		OperationalToggle = IsOperational 
-    	}
-    	
-    	DamageAbsorber
-        {
-        	Type = DamageAbsorber
-        	OperationalToggle = IonAttractor
-        	AbsorptionFactor = 1
-        }
-        
-        BatteryProducer
-        {
-        	Type = ResourceChange
-        	ResourceStorage = BatteryReceiverStorage
-        	// Provides the absorbed damage value as EffectScale which is 5000 for ion nebula strikes
-        	Trigger = DamageAbsorber
-        	Amount
-        	{
-        		BaseValue = 0
-        		Modifiers
-        		[
-        			{
-        				Type = ScaledEffectScale
-        				ModificationMode = Add
-        				Scale = 0.2
-        			}
-                    {
-                    	Type = BuffRemap
-                    	BuffType = Overclock
-                    	ModificationMode = Multiply
-                    	RemapFrom = [0, 1]
-                    	RemapTo = [1, (&~/OVERCLOCK/POWER_GENERATION_FACTOR)]
-                    }
-        		]
-        	}
-        }
+	{
+		IonAttractor
+		{
+			Type = IonAttractor
+			OperationalToggle = IsOperational 
+		}
+		
+		DamageAbsorber
+		{
+			Type = DamageAbsorber
+			OperationalToggle = IonAttractor
+			AbsorptionFactor = 1
+		}
+		
+		BatteryProducer
+		{
+			Type = ResourceChange
+			ResourceStorage = BatteryDistributionStorage
+			// Provides the absorbed damage value as EffectScale which is 5000 for ion nebula strikes
+			Trigger = DamageAbsorber
+			Amount
+			{
+				BaseValue = 0
+				Modifiers
+				[
+					{
+						Type = ScaledEffectScale
+						ModificationMode = Add
+						Scale = 0.2
+					}
+					{
+						Type = BuffRemap
+						BuffType = Overclock
+						ModificationMode = Multiply
+						RemapFrom = [0, 1]
+						RemapTo = [1, (&~/OVERCLOCK/POWER_GENERATION_FACTOR)]
+					}
+				]
+			}
+		}
 
+    BatteryDistributionStorage
+    {
+      Type = MultiResourceStorage
+      ResourceType = battery
+      ResourceStorages = [BatteryReceiverStorage, OverflowBatteryStorage]
+      AddMode = InOrder
+      RemoveMode = InReverseOrder
+    }
+
+		OverflowBatteryStorage
+		{
+			Type = ResourceConsumingStorage
+			ResourceType = battery
+			TriggerThreshold = 0
+			ProvidedValuePerResource = 1
+		}
+		
+		OverCapacityHeatProducer
+		{
+			Type = ResourceChange
+			ResourceStorage = &~/Part/^/0/HEAT_TARGET_STORAGE
+			// Provides the absorbed damage value as EffectScale which is 5000 for ion nebula strikes
+			Trigger = OverflowBatteryStorage
+			Amount
+			{
+				BaseValue = 500
+				Modifiers
+				[
+					{
+						Type = EffectScale
+						ModificationMode = Multiply
+					}
+					{
+						Type = BuffRemap
+						BuffType = Overclock
+						ModificationMode = Multiply
+						RemapFrom = [0, 1]
+						RemapTo = [1, (&~/OVERCLOCK/POWER_GENERATION_FACTOR)]
+					}
+				]
+			}
+		}
 	
 		IsOperational
 		{
@@ -248,8 +290,28 @@ Part : <./Data/ships/terran/base_part_terran_overclock.rules>/Part
 			BuffMultiplier = Overclock_BatteryProviderStorage
 		}
 
-		Port_Thermal_TopLeft : ~/Part/^/0/BASE_THERMAL_PORT
+		BlueprintNetworkNode
 		{
+			Type = NetworkBasicNode
+			IncludeInBlueprints = true
+		}
+
+		Port_Thermal_TopLeft
+		{
+			Type = NetworkPort
+			Types = [ thermal, thermal_out ]
+			IncompatibleTypes = [ thermal_out ]
+			RouteSource = &~/Part/^/0/HEAT_NETWORK_INPUT
+			BlueprintRouteSource = BlueprintNetworkNode
+			Overlay
+			{
+				OverlayIcon = "ThermalPort"
+				RouteLine = "Thermal"
+				DrawRouteHub = false
+				ConnectedEdgeIcon = "ThermalDot"
+				HighlightPartOnPrimaryConnection = true
+				PartHighlightColor = [255, 217, 0, 61]
+			}
 			Location = [0,0]
 			Direction = Left
 		}
